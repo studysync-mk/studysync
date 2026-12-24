@@ -1,0 +1,1 @@
+{"name": "StudySync", "short_name": "StudySync", "start_url": "./", "display": "standalone", "background_color": "#1b1730", "theme_color": "#1b1730", "icons": [{"src": "icon.png", "sizes": "1024x1024", "type": "image/png"}]}

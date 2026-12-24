@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudySync</title>
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
+<meta name="claude:search" content="A study tracker for two people with separate timers, live status, a daily task checklist and a weekly leaderboard. Calm two-desk desktop layout.">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#17211e;--mute:#66736f;--line:#dde3e1;--m:#2f5d8a;--k:#8a4a6b;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141a19;--card:#1c2423;--ink:#e8eeec;--mute:#94a29e;--line:#2e3a37;--m:#83b3e0;--k:#d695b6;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#141a19;--card:#1c2423;--ink:#e8eeec;--mute:#94a29e;--line:#2e3a37;--m:#83b3e0;--k:#d695b6;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Instrument Sans",system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:24px}h1,h2,p{margin:0}h1{font-size:20px}h2{font-size:17px}
+.mute{color:var(--mute)}header,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px;margin-bottom:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+.desk{border-top:4px solid var(--c)}.time{font-size:60px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--c);margin:8px 0}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 13px}button{cursor:pointer}button.main{background:var(--ink);color:var(--card)}button.x{border:0;padding:2px 6px;color:var(--mute)}
+ul{list-style:none;padding:0;margin:12px 0 0}li{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}li span{flex:1;overflow-wrap:anywhere}li.done span{text-decoration:line-through;color:var(--mute)}
+.bar{height:8px;border-radius:4px;background:var(--c);min-width:2px}.wk{display:grid;grid-template-columns:40px 1fr 60px;gap:8px;align-items:center}
+#note{margin-bottom:16px}
+#desks{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}#desks .desk{flex:1 1 240px}#desks .hero{flex:3 1 460px;order:-1;text-align:center;padding:28px}
+.hero .row{justify-content:center}.hero h2{flex:0 0 auto!important;font-size:24px}.hero .buddy{width:100%;height:auto;display:flex;justify-content:center}.hero .buddy svg{width:220px;height:220px}.hero .time{font-size:clamp(56px,10vw,112px);line-height:1.1}
+.side .buddy,.side .buddy svg{width:72px;height:72px}.side .time{font-size:34px}
+summary{cursor:pointer;padding:8px 4px 16px}
+:root{--bg:#f1eefe;--card:#fff;--ink:#2d2650;--mute:#716a94;--line:#ded8f6;--m:#3978e0;--k:#dc4f8b}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1b1730;--card:#272140;--ink:#f1eeff;--mute:#aca4d0;--line:#3d3560;--m:#7fadff;--k:#ff91bd}}
+:root[data-theme=dark]{--bg:#1b1730;--card:#272140;--ink:#f1eeff;--mute:#aca4d0;--line:#3d3560;--m:#7fadff;--k:#ff91bd}
+body{font:500 15px/1.5 Nunito,ui-rounded,system-ui,sans-serif}h1,h2,b{font-weight:900}
+section{border:2px solid var(--line);border-radius:26px;box-shadow:0 5px 0 var(--line)}
+.desk{border:3px solid var(--c);box-shadow:0 6px 0 var(--c)}.time{font-weight:900;text-align:center}
+button{font-weight:700;border:2px solid var(--line);border-radius:99px;box-shadow:0 3px 0 var(--line)}button:active{transform:translateY(3px);box-shadow:none}button.main{border-color:var(--ink);background:var(--ink)}button.x{box-shadow:none}
+input,select{border-radius:14px;border-width:2px}input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink)}
+.bar{height:12px;border-radius:9px}
+.buddy,.buddy svg{width:144px;height:144px}
+.buddy.study{animation:bob 2s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-5px)}}
+@media(prefers-reduced-motion:reduce){.buddy.study{animation:none}}
+.vs{height:20px;border-radius:99px;background:var(--k);overflow:hidden;margin-bottom:6px}.vs i{display:block;height:100%;width:50%;background:var(--m);border-right:4px solid var(--card)}
+#top{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(260px,1fr);grid-template-rows:auto 1fr;gap:16px;margin-bottom:16px;align-items:start}
+#desks{display:contents}#top .hero{grid-column:1;grid-row:1/span 2}#top .side{grid-column:2;grid-row:1}#check{grid-column:2;grid-row:2;align-self:stretch}
+#top:has(.hero~.hero){grid-template-columns:1fr 1fr}#top:has(.hero~.hero) .hero{grid-column:auto;grid-row:1}#top:has(.hero~.hero) #check{grid-column:1/-1}
+@media(max-width:700px){#top{display:flex;flex-direction:column;align-items:stretch}#top .hero{order:-1}}
+body.mini main{padding:8px}body.mini header{justify-content:flex-end;margin-bottom:8px}body.mini header>div:first-child,body.mini #leave,body.mini #hi,body.mini #check,body.mini #app>:not(#top){display:none}
+body.mini #top{display:flex;flex-direction:row;align-items:stretch;gap:8px}body.mini #top .desk{flex:1 1 0;min-width:0;padding:10px;order:0;text-align:center}body.mini .desk .row{justify-content:center;gap:6px}body.mini .desk .buddy{width:100%;display:flex;justify-content:center}body.mini .desk .buddy svg{width:64px;height:64px}body.mini .desk .time{font-size:26px;margin:2px 0}body.mini .desk h2{font-size:15px;flex:0 0 auto!important}
+#top .room{grid-row:1}#top #check{grid-row:1}
+.room .pair{display:flex;justify-content:center;align-items:flex-end}.room .pair .buddy{width:auto}.room .pair .buddy svg{width:220px;height:220px}.room .pair .small{margin-left:-12px}.room .pair .small svg{width:170px;height:170px}
+.room .table{height:14px;max-width:460px;margin:-4px auto 16px;border-radius:9px;background:var(--line)}
+.room .partner{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center;margin-top:20px;padding-top:14px;border-top:2px dashed var(--line)}.room .partner .time{font-size:24px;margin:0}.room .partner h2{font-size:16px}
+body.mini .desk.room .pair .buddy{width:auto}body.mini .desk.room .pair .buddy svg{width:72px;height:72px}body.mini .room .table{max-width:170px;height:6px;margin-bottom:6px}body.mini .room .partner{margin-top:8px;padding-top:6px;gap:6px}
+.room .pair{gap:8px}.room .pair .buddy svg,.room .pair .small svg{width:min(200px,36vw);height:min(200px,36vw)}.room .pair .small{margin-left:0}
+.room svg.table{display:block;position:relative;width:100%;max-width:480px;height:auto;margin:-16px auto 16px;background:none;border-radius:0}
+body.mini .room svg.table{max-width:180px;height:auto;margin-top:-6px}
+@media(max-width:600px){main{padding:12px}section{padding:14px;border-radius:20px}.grid{grid-template-columns:1fr}header{gap:6px}#hi{display:none}header button{padding:5px 10px}
+#subject{flex:1 0 100%!important}input,select{font-size:16px;min-width:0}#text{flex:1 0 100%!important}
+#top .room{padding:16px 10px}.room .pair{gap:4px}.room svg.table{margin-top:-11px}li{flex-wrap:wrap}li span{min-width:60%}button{min-height:40px}}
+#party{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(27,23,48,.88);overflow:hidden}#party[hidden]{display:none}
+#party .card{position:relative;z-index:1;background:var(--card);color:var(--ink);border:4px solid var(--k);border-radius:28px;padding:24px;text-align:center;max-width:360px;width:100%;animation:pop .4s ease-out}
+#party .duo{display:flex;justify-content:center}#party h2{font-size:28px}
+#party i{position:absolute;top:-40px;font-style:normal;font-size:24px;animation:fall 3s linear infinite}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}@keyframes pop{from{transform:scale(.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){#party i{display:none}#party .card{animation:none}}
+svg.px{display:inline-block;width:1.15em!important;height:1.15em!important;vertical-align:-.18em}#party i svg.px{width:26px!important;height:26px!important}
+#leave{display:none}
+</style></head><body><main>
+<header><div><div id="logo" aria-hidden="true" style="display:flex;align-items:center;gap:2px;font-size:18px"></div><h1>StudySync</h1><p class="mute" id="date"></p></div><div class="row"><span id="hi"></span><button id="mini">Mini view</button><button id="logout">Log out</button><button id="leave" hidden>Switch seat</button></div></header>
+<section id="note">Connecting…</section>
+<div id="app" hidden>
+<section class="row" style="margin-bottom:16px"><b>Next session</b><span id="need" role="alert" style="color:var(--k);font-weight:700;flex:1 0 100%" hidden></span><input id="subject" list="subs" maxlength="60" placeholder="What are you studying?" style="flex:1"><datalist id="subs"></datalist><select id="mode" aria-label="Timer type"><option value="" disabled selected>Choose a type</option><option value="stop">Stopwatch</option><option value="timer">Timer</option><option value="pomo">Pomodoro</option></select><label id="l-mins">Minutes <input type="number" id="mins" value="25" min="1" max="600" style="width:80px"></label><span id="pomo" class="row"><label>Break <input type="number" id="brk" value="5" min="1" max="120" style="width:70px"></label><label>Long break <input type="number" id="long" value="15" min="1" max="120" style="width:70px"></label><label>every <input type="number" id="every" value="4" min="1" max="12" style="width:64px"> rounds</label><label><input type="checkbox" id="auto"> Auto-start breaks</label></span></section>
+<div id="top"><div id="desks"></div>
+<section id="check"><div class="row"><h2 style="flex:1">Checklist</h2><input type="date" id="day" aria-label="Checklist date"></div>
+<p class="mute" id="prog"></p>
+<form id="add" class="row" style="margin-top:10px"><input id="text" placeholder="Add a task" maxlength="200" required style="flex:1"><select id="who" aria-label="Who does it"><option value="m">Mahmoud</option><option value="k">Khadiga</option><option value="s">Shared</option></select><button class="main" id="save">Add</button></form>
+<ul id="tasks"></ul></section></div>
+<div class="grid">
+<section><h2>Challenges</h2><div class="row" style="margin:10px 0"><select id="ctype" aria-label="Challenge type"><option value="race">Race</option><option value="streak">Streak</option><option value="team">Team goal</option></select><label><input type="number" id="camt" min="0.5" max="100" step="0.5" value="2" style="width:80px"> hours</label><label id="l-days">Deadline <input type="number" id="cdays" min="1" max="60" value="7" style="width:70px"> days</label><button class="main" id="invite">Invite</button></div><p class="mute" id="chelp"></p><ul id="chals"></ul></section>
+<section><h2>Leaderboard</h2><p id="lead" style="margin:6px 0 14px"></p><div class="vs" aria-hidden="true"><i id="vs"></i></div><div class="row" style="justify-content:space-between;margin-bottom:14px"><b style="color:var(--m)">Mahmoud</b><b style="color:var(--k)">Khadiga</b></div><p id="streaks" style="margin-bottom:10px"></p><div id="stats" style="display:flex;gap:10px;align-items:flex-end"></div></section>
+</div><details><summary><b>Progress and history</b></summary><section><h2>Last 14 days</h2><div id="chart" style="display:flex;gap:6px;align-items:flex-end;height:140px;margin:12px 0 20px"></div><div id="detail" style="margin-bottom:20px"></div><h2>Session history</h2><ul id="hist"></ul><button id="more">Show more</button></section></details></div></main><div id="party" role="dialog" aria-modal="true" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Supabase adapter: gives the app the same database and sign-in calls it already uses.
+(()=>{const sb=supabase.createClient("https://wusoztcrmjvomevvqhjx.supabase.co","sb_publishable_XijTpdmHfnIs5ky-x4PyUw_LaWX0l88");
+const $=id=>document.getElementById(id),listeners=new Set();
+const check=r=>{if(r.error)throw r.error;return r.data};
+async function load(l){let q=sb.from("docs").select("id,data").eq("col",l.col);
+ if(l.col==="sessions")q=q.order("data->start",{ascending:false}).limit(1000);
+ const r=await q;if(r.error){l.err&&l.err(r.error);return}
+ const rows=r.data.filter(x=>l.tests.every(([f,op,v])=>op==="=="?x.data[f]===v:x.data[f]>=v));
+ if(listeners.has(l))l.fn({metadata:{fromCache:false},docs:rows.map(x=>({id:x.id,data:()=>({...x.data})}))})}
+const reload=col=>listeners.forEach(l=>{if(!col||l.col===col)load(l)});
+const collection=col=>{const tests=[],q={where(f,o,v){tests.push([f,o,v]);return q},orderBy(){return q},limit(){return q},onSnapshot(fn,err){const l={col,tests,fn,err};listeners.add(l);load(l);return()=>listeners.delete(l)}};return q};
+const doc=path=>{const[col,id]=path.split("/"),done=r=>{check(r);reload(col)};return{
+ set:async data=>done(await sb.from("docs").upsert({col,id,data})),
+ update:async p=>done(await sb.rpc("merge_doc",{c:col,i:id,p})),
+ delete:async()=>done(await sb.from("docs").delete().eq("col",col).eq("id",id))}};
+const form=msg=>{$("note").hidden=false;$("note").innerHTML='<h2>Sign in</h2><form id="login" class="row" style="margin-top:12px"><select id="person" aria-label="Who are you"><option value="m">Mahmoud</option><option value="k">Khadiga</option></select><input type="password" id="loginpw" placeholder="Password" required><button class="main">Sign in</button><span class="mute">'+(msg||"")+"</span></form>"};
+const signedIn=(async()=>{let user=(await sb.auth.getSession()).data.session?.user;
+ if(!user){form();user=await new Promise(res=>document.addEventListener("submit",async e=>{if(e.target.id!=="login")return;e.preventDefault();const w=$("person").value;
+   const r=await sb.auth.signInWithPassword({email:(w==="k"?"khadiga":"mahmoud")+"@studysync.app",password:$("loginpw").value});
+   if(r.error)form("Couldn’t sign in. Check the name and password.");else{$("note").textContent="Connecting…";res(r.data.user)}}))}
+ const w=user.email.startsWith("khadiga")?"k":"m";
+ const found=check(await sb.from("docs").select("data").eq("col","people").eq("id",w));
+ if(!found.length)await doc("people/"+w).set({uid:user.id,state:"idle",acc:0,runStart:0,sessionStart:0,seen:Date.now()});
+ else if(found[0].data.uid!==user.id)await doc("people/"+w).update({uid:user.id});
+ sb.channel("docs").on("postgres_changes",{event:"*",schema:"public",table:"docs"},p=>reload(p.new?.col||p.old?.col)).subscribe(s=>{if(s==="SUBSCRIBED")reload()});
+ setInterval(reload,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)reload()});
+ return user})().catch(e=>{$("note").textContent="Couldn’t reach the database. Check that the setup step is done, then reload. ("+(e.message||e)+")";return new Promise(()=>{})});
+document.addEventListener("click",async e=>{if(e.target.closest("#logout")){await sb.auth.signOut();location.reload()}});
+window.claude={use:async n=>{const u=await signedIn;return n==="db"?{collection,doc}:{id:async()=>u.id}}};
+})();
+</script>
+<script>
+const N={m:"Mahmoud",k:"Khadiga",s:"Shared"},$=id=>document.getElementById(id);
+const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const clock=ms=>{let s=Math.max(0,ms/1000|0);return[s/3600|0,(s/60|0)%60,s%60].map(x=>String(x).padStart(2,"0")).join(":")};
+const hm=ms=>{let n=Math.max(0,ms/60000|0);return(n>=60?(n/60|0)+"h ":"")+n%60+"m"};
+let db,uid,me=null,people={},sessions=[],tasks=[],today=key(new Date()),view=today,weekStart,offS,offT,editing=null,busy=false,ready=false;
+const fail=e=>{$("note").hidden=false;$("note").textContent="Couldn’t reach the shared data. Check your connection and reload. ("+(e&&e.code||"error")+")"};
+const run=async f=>{try{await f()}catch(e){fail(e)}};
+const raw=(p,end=Date.now())=>p?(p.acc||0)+(p.state==="studying"?Math.max(0,end-p.runStart):0):0;
+const elapsed=(p,end)=>Math.min(raw(p,end),p&&p.target||Infinity);
+let armed=false,shown_=30,audio;
+function beep(){try{const o=audio.createOscillator(),v=audio.createGain();o.connect(v);v.connect(audio.destination);o.frequency.value=880;v.gain.value=.15;o.start();o.stop(audio.currentTime+.6)}catch(e){}}
+const stale=p=>p&&p.state==="studying"&&Date.now()-p.seen>9e5;
+const setMe=data=>db.doc("people/"+me).update({...data,seen:Date.now()});
+async function finish(end,extra={}){const p=people[me],ms=elapsed(p,end);
+ if(ms>=60000)await db.doc("sessions/"+me+"_"+p.sessionStart).set({who:me,start:p.sessionStart,end,ms,date:p.day,subject:p.subject||""});
+ await setMe({state:"idle",acc:0,runStart:0,sessionStart:0,target:0,...extra})}
+async function act(a){if(busy)return;
+ if(a==="start"){const miss=[$("subject").value.trim()?"":"a subject",$("mode").value?"":"a session type"].filter(Boolean);$("need").hidden=!miss.length;
+  if(miss.length){$("need").textContent="Choose "+miss.join(" and ")+" first.";document.body.classList.remove("mini");$("mini").textContent="Mini view";$(miss[0]==="a subject"?"subject":"mode").focus();return}}
+busy=true;await run(async()=>{const p=people[me],now=Date.now();
+ if(a==="start")await setMe({state:"studying",acc:0,runStart:now,sessionStart:now,day:key(new Date()),subject:$("subject").value.trim(),target:$("mode").value==="stop"?0:num("mins")*60000,kind:$("mode").value,brk:num("brk"),long:num("long"),every:num("every"),auto:$("auto").checked,rest:0,offer:0});
+ if(a==="pause")await setMe({state:"break",acc:elapsed(p),runStart:0});
+ if(a==="resume")await setMe({state:"studying",runStart:now});
+ if(a==="stop")await finish(p.state==="studying"?now-(raw(p,now)-elapsed(p,now)):now);
+ if(a==="auto"){const end=now-(raw(p,now)-p.target);
+  if(p.kind==="timer")await finish(end);else{const round=(p.roundDay===p.day?p.round||0:0)+1,m=round%(p.every||4)?p.brk||5:p.long||15;await finish(end,{round,roundDay:p.day,offer:p.auto?0:m,rest:p.auto?now+m*60000:0})}beep()}
+ if(a.startsWith("rest")&&a!=="rested")await setMe({rest:now+a.slice(4)*60000,offer:false});
+ if(a==="rested"){await setMe({rest:0});beep()}
+ if(a==="discard"){if(armed){armed=false;await setMe({state:"idle",acc:0,runStart:0,sessionStart:0,target:0})}else{armed=true;setTimeout(()=>{armed=false;desks()},4000)}}
+ if(a==="keep")await setMe({});
+ if(a==="cut")await finish(p.seen)});busy=false;desks()}
+function status(p){if(!p)return"Not joined yet";const on=Date.now()-p.seen<180000;
+ if(!on)return p.state==="idle"?"Offline":"Offline, session still open";
+ if(p.state==="idle"&&p.rest>Date.now())return"On break";
+ return{studying:"Studying",break:"On break",idle:"Online"}[p.state]}
+const total=(w,d)=>sessions.filter(s=>s.who===w&&s.date===d).reduce((a,s)=>a+s.ms,0)+(people[w]&&people[w].state!=="idle"&&people[w].day===d?elapsed(people[w],Date.now()-people[w].seen>9e5?people[w].seen:Date.now()):0);
+// Hand-placed chibi: each row is the left half (12px), mirrored.
+const ART={m:"......oo.oo. .....ohhohhh ...oohhlhhhh ..ohhhhhhlhh ..ohlhhhhhhh .ohhhhhhhhhh .ohhhshhsshh .ohhssssssss .ohssggggsss osdsgsssssgg osdsgsssssgs .ohsgsssssgs .osssggggsss ..osppssssss ..osssssssms ...osssssssm ....oossssss ......oooood .....occcccz ....occccccz ...osocccccz ....oocccccz ......ojjjoo ......ooooo.",
+k:"........oooo ......oohhhh ....oohhllhh ...ohhllhhhh ..ohhlhhhhhh ..ohhhhhhhhs .ohhhhhhhsss .ohhhhssssss .ohhsggggsss .ohhgsssssgg .ohhgsssssgs .ohhgsssssgs .ohhsggggsss .ohhsppsssss .ohhhsssssms .ohhhosssssm .ohhhhoossss .ohhhhhooood .ohhhocccwww ..ohhocccwwy ...oosoccccc .....ooccccc ......ojjjoo ......ooooo."};
+function sprite(w,mood){const k=w==="k";
+ const g=ART[w].split(" ").map(r=>[...r+[...r].reverse().join("")]);
+ const ink={o:"#2b1a2e",h:k?"#8f4630":"#432a22",l:k?"#bd6a45":"#6e4a3a",s:k?"#ffd2b0":"#efb78d",d:k?"#eaa98a":"#d39470",g:k?"#3b2b45":"#857d90",e:"#2b1a2e",i:"#8a5530",w:"#fff",p:"#ff9aa4",m:"#a84458",c:k?"#4a4262":"#37343f",z:"#e6e4ee",y:"#f4c04e",j:"#5a6fa6",B:"#45b095",Y:"#ffbd4a",Z:"#8f7fe0",D:"#66c7ff"};
+ const frame=ink.g;ink.g=ink.s;
+ const R=(x,y,W,H,c)=>{for(let j=y;j<y+H;j++)for(let i=x;i<x+W;i++)if(g[j]&&i>=0&&i<24)g[j][i]=c};
+ [5,15].forEach(x=>{if(mood==="sleep"){R(x+1,11,2,1,"e");R(x,10,1,1,"e");R(x+3,10,1,1,"e")}
+  else if(mood==="tired"){R(x,10,4,1,"e");R(x+1,11,2,1,"i")}
+  else{const y=mood==="study"?10:9,H=12-y;R(x+1,y,2,H,"e");R(x+1,11,2,1,"i");R(x+1,y,1,1,"w")}});
+ if(mood==="sleep"||mood==="tired"){R(10,14,4,1,"s");R(11,14,2,2,"m")}
+ if(mood==="study"||mood==="tired"){R(6,18,12,5,"o");R(7,19,10,3,"B");R(8,19,3,2,"w");R(13,19,3,2,"w");R(5,20,2,2,"s");R(17,20,2,2,"s")}
+ if(mood==="break"){R(13,18,6,5,"o");R(14,19,4,3,"Y");R(19,19,1,2,"Y");R(15,16,1,2,"z");R(17,15,1,2,"z")}
+ if(mood==="tired"){R(21,6,1,1,"D");R(20,7,3,2,"D")}
+ if(mood==="sleep"){[[20,0]].forEach(([x,y])=>{R(x,y,4,1,"Z");R(x+2,y+1,1,1,"Z");R(x+1,y+2,1,1,"Z");R(x,y+3,4,1,"Z")})}
+ return'<svg viewBox="0 0 24 24" shape-rendering="crispEdges">'+g.map((r,y)=>r.map((c,x)=>c==="."?"":`<rect x="${x}" y="${y}" width="1" height="1" fill="${ink[c]}"/>`).join("")).join("")+`<path fill="none" stroke="${frame}" stroke-width="${k?.45:.3}" d="M4.5 8.6h5v4h-5zM14.5 8.6h5v4h-5zM9.5 10h5"/></svg>`}
+const mood=(w,p)=>/^(Offline|Not)/.test(status(p))?"sleep":p.state==="studying"?(elapsed(p)>=36e5?"tired":"study"):p.state==="break"||p.rest>Date.now()?"break":"idle";
+let shell="";
+function desks(){const times=[];const h=["m","k"].map(w=>{const p=people[w],s=p&&p.state;
+ const btn=(a,t,c)=>`<button data-a="${a}" class="${c||""}">${t}</button>`;
+ let b="";if(w===me&&p)b=stale(p)?"<p>This timer ran while the app was closed or asleep. Were you studying?</p>"+btn("keep","Yes, keep counting","main")+btn("cut","No, end it when I left"):s==="idle"?btn("start","Start","main")+(p.offer?btn("rest"+Number(p.offer),"Start "+Number(p.offer)+" min break"):""):(s==="studying"?btn("pause","Pause"):btn("resume","Resume","main"))+btn("stop","Stop")+btn("discard",armed?"Click again to discard":"Discard");
+ const shown=p&&s!=="idle"?elapsed(p,Date.now()-p.seen>9e5?p.seen:Date.now()):0;
+ times.push([w,clock(p&&s!=="idle"&&p.target?p.target-shown+999:shown),"Today: "+hm(total(w,today))+(p&&p.rest>Date.now()?", break ends in "+clock(p.rest-Date.now()):"")]);
+ return{w,p,b,status:status(p),m:mood(w,p),task:p&&s!=="idle"?esc(p.subject||"No subject")+(p.target?(p.kind==="timer"?", Timer ":", Pomodoro ")+Number(p.target)/60000+" min":""):""}});
+ const [f,o]=me==="k"?[h[1],h[0]]:[h[0],h[1]];
+ const fig=(x,c)=>`<div class="buddy ${x.m} ${c}" title="${N[x.w]}">${sprite(x.w,x.m)}</div>`;
+ const info=x=>`<div class="row"><h2>${N[x.w]} <span id="c-${x.w}"></span></h2><span class="mute">${x.status}</span></div><div class="time" id="t-${x.w}"></div><p class="mute" id="d-${x.w}"></p><p class="mute">${x.task}</p>`;
+ const html=`<section class="desk hero room" style="--c:var(--${f.w})"><div class="pair">${fig(o,"small")}${fig(f,"big")}</div><svg class="table" viewBox="0 0 64 14" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2b1a2e" d="M0 0h64v5H0zM3 5h6v9H3zM55 5h6v9h-6zM23 5h18v5H23z"/><path fill="#c98a55" d="M1 1h62v2H1z"/><path fill="#94603a" d="M1 3h62v1H1zM4 5h4v8H4zM56 5h4v8h-4zM24 5h16v4H24z"/><path fill="#f4c04e" d="M30 6h4v1h-4z"/></svg>${info(f)}<div class="row" style="margin-top:12px;min-height:38px">${f.b}</div><div class="partner" style="--c:var(--${o.w})">${info(o)}</div></section>`;
+ if(html!==shell)$("desks").innerHTML=shell=html;
+ times.forEach(([w,t,d])=>{$("t-"+w).textContent=t;$("d-"+w).textContent=d;$("c-"+w).textContent=total(w,today)>total(w==="m"?"k":"m",today)?"👑":""})}
+function stats(){const days=[...Array(7)].map((_,i)=>{const d=new Date(weekStart+"T12:00");d.setDate(d.getDate()+i);return key(d)}).filter(d=>d<=today);
+ const a=total("m",today),b=total("k",today);
+ const gap=Math.abs(a-b);$("lead").textContent=gap<60000?"Neck and neck! One more minute takes the lead.":"👑 "+N[a>b?"m":"k"]+" leads by "+hm(gap)+". "+N[a>b?"k":"m"]+", go get that crown!";$("vs").style.width=(a+b?Math.min(95,Math.max(5,a/(a+b)*100)):50)+"%";
+ const max=Math.max(36e5,...days.flatMap(d=>[total("m",d),total("k",d)]));
+ const streaks=[];$("detail").innerHTML=["m","k"].map(w=>{const t=days.reduce((x,d)=>x+total(w,d),0),mine=sessions.filter(s=>s.who===w),n=mine.filter(s=>s.date>=weekStart).length,all=mine.reduce((x,s)=>x+s.ms,0),has=new Set(mine.map(s=>s.date)),c=new Date();
+ let streak=0;if(!total(w,today))c.setDate(c.getDate()-1);while(has.has(key(c))||key(c)===today&&total(w,today)){streak++;c.setDate(c.getDate()-1)}
+ const by={};mine.forEach(s=>{const n=s.subject||"No subject";by[n]=(by[n]||0)+s.ms});
+ const subs=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([n,v])=>esc(n)+" "+hm(v)).join(", ");
+ streaks.push(N[w]+" 🔥 "+streak);
+ return`<div style="margin-bottom:10px"><b>${N[w]}</b> <span class="mute">${hm(t)} this week, ${hm(t/days.length)} a day, ${n} finished session${n===1?"":"s"}</span><br><span class="mute">All time: ${hm(all)}.${subs?"<br>Subjects: "+subs:""}</span>`+"</div>"}).join("");
+ $("streaks").textContent="Day streaks: "+streaks.join("   ");
+ $("stats").innerHTML=days.map(d=>`<div style="flex:1;text-align:center"><div style="display:flex;gap:3px;align-items:flex-end;justify-content:center;height:80px">${["m","k"].map(w=>`<div title="${N[w]}: ${hm(total(w,d))}" style="width:14px;height:${total(w,d)/max*100}%;background:var(--${w});border-radius:4px"></div>`).join("")}</div><small class="mute">${new Date(d+"T12:00").toLocaleDateString("en",{weekday:"short"})}</small></div>`).join("");
+ const last=[...Array(14)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-13+i);return key(d)}),top=Math.max(36e5,...last.flatMap(d=>[total("m",d),total("k",d)]));
+ $("chart").innerHTML=last.map(d=>`<div style="flex:1;text-align:center"><div style="display:flex;gap:2px;align-items:flex-end;justify-content:center;height:110px">${["m","k"].map(w=>`<div title="${N[w]}: ${hm(total(w,d))}" style="width:40%;height:${total(w,d)/top*100}%;background:var(--${w});border-radius:4px"></div>`).join("")}</div><small class="mute">${+d.slice(8)}</small></div>`).join("");
+ $("hist").innerHTML=sessions.slice(0,shown_).map(s=>`<li><span><b style="color:var(--${s.who==="m"?"m":"k"})">${N[s.who]||"?"}</b> ${esc(s.subject||"No subject")}</span><span class="mute" style="flex:0 0 auto">${new Date(s.start).toLocaleString("en",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}, ${hm(s.ms)}</span></li>`).join("")||"<li>No finished sessions yet.</li>";
+ $("more").hidden=sessions.length<=shown_;
+ const opts=[...new Set(sessions.map(s=>s.subject).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join("");if($("subs").innerHTML!==opts)$("subs").innerHTML=opts}
+function list(){$("prog").textContent=tasks.length?["m","k","s"].map(w=>{const t=tasks.filter(x=>x.who===w);return N[w]+" "+t.filter(x=>x.done).length+"/"+t.length}).join(", ")+". "+tasks.filter(x=>x.done).length+" of "+tasks.length+" done.":"No tasks for this day.";
+ $("tasks").innerHTML=tasks.slice().sort((a,b)=>a.at-b.at).map(t=>`<li class="${t.done?"done":""}" data-id="${esc(t.id)}"><input type="checkbox" aria-label="Done" ${t.done?"checked":""}><span>${esc(t.text)}<br><small class="mute">For ${N[t.who]||"?"}, added by ${N[t.by]||"?"}</small></span><button class="x" data-t="edit">Edit</button><button class="x" data-t="del">Delete</button></li>`).join("")}
+function watchDay(){offT&&offT();tasks=[];list();offT=db.collection("tasks").where("date","==",view).onSnapshot(q=>{tasks=q.docs.map(d=>({...d.data(),id:d.id}));list()},fail);$("add").hidden=view<today}
+function watchWeek(){const d=new Date();d.setDate(d.getDate()-(d.getDay()+1)%7);weekStart=key(d);offS&&offS();offS=db.collection("sessions").orderBy("start","desc").limit(1000).onSnapshot(q=>{sessions=q.docs.map(x=>x.data()).filter(x=>x.ms>=60000);loaded=true;desks();stats()},fail)}
+function header(){$("date").textContent=new Date().toLocaleDateString("en",{weekday:"long",day:"numeric",month:"long"});const h=new Date().getHours();$("hi").textContent=me?(h<12?"Good morning, ":h<18?"Good afternoon, ":"Good evening, ")+N[me]:""}
+function seat(){seatView()}
+function seatView(){me=["m","k"].find(w=>people[w]&&people[w].uid===uid)||null;header();$("leave").hidden=!me;$("app").hidden=!me;$("note").hidden=!!me;
+ if(!me)$("note").innerHTML="<h2>Who are you?</h2><p class='mute'>Pick once. This account keeps the seat.</p><div class='row' style='margin-top:12px'>"+["m","k"].map(w=>`<button data-seat="${w}" ${people[w]&&people[w].uid?"disabled":""}>I’m ${N[w]}</button>`).join("")+"</div>"}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ try{audio=audio||new AudioContext();audio.resume()}catch(x){}
+ if(b.id==="mini")b.textContent=document.body.classList.toggle("mini")?"Full view":"Mini view";
+ 
+ if(b.id==="more"){shown_+=30;stats()}
+ if(b.dataset.a)act(b.dataset.a);
+ if(b.dataset.seat){const w=b.dataset.seat;run(()=>people[w]?db.doc("people/"+w).update({uid}):db.doc("people/"+w).set({uid,state:"idle",acc:0,runStart:0,sessionStart:0,day:today,seen:Date.now()}))}
+ if(b.id==="leave"){if(people[me].state!=="idle"){alertNote("Stop your timer before switching seats.");return}run(()=>setMe({uid:""}))}
+ if(b.dataset.t){const id=b.closest("li").dataset.id,t=tasks.find(x=>x.id===id);
+  if(b.dataset.t==="del")run(()=>db.doc("tasks/"+id).delete());
+  else{editing=id;$("text").value=t.text;$("who").value=t.who;$("save").textContent="Save";$("add").hidden=false;$("text").focus()}}});
+if(location.hash==="#mini"){document.body.classList.add("mini");$("mini").textContent="Full view"}
+addEventListener("offline",()=>{$("note").hidden=false;$("note").textContent="You’re offline. Changes won’t show for the other person until you reconnect."});
+addEventListener("online",()=>{if(me)$("note").hidden=true});
+const num=id=>{const e=$(id);return Math.min(+e.max,Math.max(1,Math.round(+e.value)||+e.defaultValue))};
+const CFG=["mins","brk","long","every","auto"];
+$("mode").addEventListener("change",modeUI);
+function modeUI(){$("l-mins").hidden=!["timer","pomo"].includes($("mode").value);$("pomo").style.display=$("mode").value==="pomo"?"":"none"}
+try{const c=JSON.parse(localStorage.getItem("cfg"));CFG.forEach(i=>{if(i==="auto")$(i).checked=c[i];else $(i).value=c[i]})}catch(x){}
+CFG.forEach(i=>$(i).addEventListener("change",()=>{modeUI();try{localStorage.setItem("cfg",JSON.stringify(Object.fromEntries(CFG.map(k=>[k,k==="auto"?$(k).checked:$(k).value]))))}catch(x){}}));
+modeUI();
+$("logo").innerHTML=sprite("k","idle").replace("<svg ",'<svg width="44" height="44" ')+"❤️"+sprite("m","idle").replace("<svg ",'<svg width="44" height="44" ');
+let chals=[],cshell="",loaded=false,partyId="";
+const outcome=(c,res)=>!res?"":res.includes("wins")?(res.includes(N[me])?"win":"lose"):res.includes("🎉")?"win":"lose";
+function party(c,res){const won=outcome(c,res)==="win",o=me==="m"?"k":"m",together=c.type!=="race",big=(w,m)=>sprite(w,m).replace("<svg ",'<svg width="130" height="130" ');partyId=c.id;
+ try{localStorage.setItem("seen_"+me+c.id,1)}catch(x){}
+ const rain=[...Array(24)].map((_,i)=>`<i style="left:${(i*41)%100}%;animation-delay:${(i%8)*.35}s">${won?["🎉","💖","⭐","🎀"][i%4]:["💧","🌧️"][i%2]}</i>`).join("");
+ const head=won?(together?"You did it together! 🥳":"You won! 🏆"):(together?"Not this time 🥺":"So close! 🥺");
+ const line=won?(together?"Best study team ever 💞":"Go collect your bragging rights 👑"):(together?"Try again, you’ve got each other 🫶":N[o]+" took this one. Rematch?");
+ $("party").innerHTML=rain+`<div class="card"><div class="duo">${together?big("k",won?"idle":"tired")+big("m",won?"idle":"tired"):big(o,won?"tired":"idle")+big(me,won?"idle":"tired")}</div><h2>${head}</h2><p>${esc(line)}</p><p class="mute">${esc(title(c))}</p><div class="row" style="justify-content:center;margin-top:14px"><button class="main" data-c="again" data-id="${esc(c.id)}">Rematch</button><button data-c="close">Close</button></div></div>`;
+ $("party").hidden=false}
+const HELP={race:"First to study this many hours before the deadline wins.",streak:"Both study at least this many hours every day until the deadline.",team:"Reach this many hours together before the deadline."};
+const title=c=>{const h=c.amt/60+"h",d=c.days+(c.days===1?" day":" days");return c.type==="race"?"Race to "+h+" in "+d:c.type==="streak"?d+" streak, "+h+" each a day":"Team goal: "+h+" in "+d};
+const lastDay=c=>{const d=new Date(c.start);d.setDate(d.getDate()+(c.days||1)-1);return d};
+function progress(c){const all=sessions.filter(x=>x.start>=c.start);["m","k"].forEach(w=>{const p=people[w];if(p&&p.state!=="idle"&&p.sessionStart>=c.start)all.push({who:w,date:p.day,ms:elapsed(p,Date.now()-p.seen>9e5?p.seen:Date.now()),end:Date.now()})});
+ const goal=c.amt*6e4,sum=l=>l.reduce((a,x)=>a+x.ms,0),of=w=>all.filter(x=>x.who===w),days=[...Array(c.days||1)].map((_,i)=>{const d=new Date(c.start);d.setDate(d.getDate()+i);return key(d)});
+ if(c.type==="race"){const when=w=>{let t=0;for(const x of of(w).filter(x=>days.includes(x.date)).sort((a,b)=>a.end-b.end)){t+=x.ms;if(t>=goal)return x.end}return Infinity},a=when("m"),b=when("k"),got=w=>sum(of(w).filter(x=>days.includes(x.date)));
+  return["Mahmoud "+hm(got("m"))+", Khadiga "+hm(got("k")),a!==b?"🏆 "+N[a<b?"m":"k"]+" wins!":key(new Date())>days[days.length-1]?"Time’s up, no one reached it.":""]}
+ if(c.type==="team"){const t=sum(all.filter(x=>days.includes(x.date)));return[hm(t)+" of "+hm(goal),t>=goal?"🎉 You did it together!":key(new Date())>days[days.length-1]?"Time’s up.":""]}
+ const ok=d=>["m","k"].every(w=>sum(of(w).filter(x=>x.date===d))>=goal),n=days.filter(ok).length;
+ return[n+" of "+c.days+" days done"+(ok(key(new Date()))?", today ✅":""),n===c.days?"🎉 Streak complete!":days.some(d=>d<key(new Date())&&!ok(d))?"💔 Streak broken.":""]}
+function games(){const btn=(a,t,id,c)=>`<button data-c="${a}" data-id="${esc(id)}" class="${c||""}">${t}</button>`;
+ const h=chals.slice().sort((a,b)=>b.at-a.at).map(c=>{let text,b;
+  if(c.status==="active"){const[pr,res]=progress(c);text=pr+(res?". "+res:". Deadline: "+lastDay(c).toLocaleDateString("en",{weekday:"short",day:"numeric",month:"short"}));b=btn("del",res?"Remove":"Quit",c.id);
+   if(res&&loaded){b=btn("show","See result",c.id)+b;let old;try{old=localStorage.getItem("seen_"+me+c.id)}catch(x){}if(!old&&me&&!$("app").hidden&&$("party").hidden&&partyId!==c.id)party(c,res)}}
+  else if(c.status==="declined"){text=N[c.to]+" declined.";b=btn("del","Remove",c.id)}
+  else if(c.to===me){text="💌 "+N[c.from]+" invited you!";b=btn("yes","Accept",c.id,"main")+btn("no","Decline",c.id)}
+  else{text="Waiting for "+N[c.to]+" to accept.";b=btn("del","Cancel",c.id)}
+  return`<li><span><b>${esc(title(c))}</b><br><small class="mute">${esc(text)}</small></span>${b}</li>`}).join("")||"<li>No challenges yet.</li>";
+ if(h!==cshell)$("chals").innerHTML=cshell=h}
+function gameUI(){$("chelp").textContent=HELP[$("ctype").value]}
+$("ctype").addEventListener("change",gameUI);gameUI();
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!me)return;
+ if(b.id==="invite")run(()=>db.doc("challenges/c"+Date.now()).set({type:$("ctype").value,amt:Math.min(100,Math.max(.5,+$("camt").value||1))*60,days:num("cdays"),from:me,to:me==="m"?"k":"m",status:"pending",at:Date.now(),start:0}));
+ const id="challenges/"+b.dataset.id,a=b.dataset.c;
+ if(a==="yes")run(()=>db.doc(id).update({status:"active",start:Date.now()}));
+ if(a==="no")run(()=>db.doc(id).update({status:"declined"}));
+ if(a==="del")run(()=>db.doc(id).delete());
+ const c=chals.find(x=>x.id===b.dataset.id);
+ if(a==="show")party(c,progress(c)[1]);
+ if(a==="close")$("party").hidden=true;
+ if(a==="again"){$("party").hidden=true;run(()=>db.doc("challenges/c"+Date.now()).set({type:c.type,amt:c.amt,days:c.days,from:me,to:me==="m"?"k":"m",status:"pending",at:Date.now(),start:0}))}});
+// Pixel icons: every emoji that reaches the screen is swapped for one of these.
+const PX={heart:".rr...rr.|rwrr.rrrr|rwrrrrrrr|rrrrrrrrr|.rrrrrrr.|..rrrrr..|...rrr...|....r....",
+crown:".........|y...y...y|yy.yyy.yy|yyyyyyyyy|yryyryyry|yyyyyyyyy|ooooooooo",
+fire:"....o....|...oo....|...ooo.o.|.o.ooooo.|.ooyyyoo.|oooyyyyoo|.ooyyyoo.|..ooooo..",
+trophy:"yyyyyyyyy|y.ywyyy.y|y.ywyyy.y|.yyyyyyy.|...yyy...|....y....|..ooooo..",
+star:"....y....|...yyy...|yyyywyyyy|.yyyyyyy.|..yyyyy..|.yyy.yyy.|.y.....y.",
+bow:"pp.....pp|pppp.pppp|ppppwpppp|pppp.pppp|pp.p.p.pp|..p...p..",
+drop:"....b....|...bbb...|..bbbbb..|.bwbbbbb.|.bwbbbbb.|..bbbbb..|...bbb...",
+cloud:"...ggg...|.gggggg..|ggggggggg|ggggggggg|.ggggggg.|..b..b...|.b..b..b.",
+mail:"ooooooooo|owowwwowo|owwowowwo|owwwrwwwo|owwwwwwwo|ooooooooo",
+check:"ggggggggg|ggggggwwg|gggggwwgg|gwwgwwggg|ggwwwgggg|gggwggggg|ggggggggg",
+broke:".rr...rr.|rrrr.rrrr|rrrr.rrrr|rrr.rrrrr|.rrr.rrr.|..r.rrr..|...r.r...|....r...."};
+const WHO={"❤":"heart","💖":"heart","💞":"heart","🫶":"heart","👑":"crown","🔥":"fire","🏆":"trophy","⭐":"star","🎉":"star","🥳":"star","🎀":"bow","💧":"drop","🥺":"drop","🌧":"cloud","💌":"mail","✅":"check","💔":"broke"};
+function icon(n){const c={r:"#e8364f",w:"#fff",y:"#ffc94a",o:"#e8742c",p:"#ff8fc0",b:"#62bdf2",g:n==="check"?"#3fae6b":"#aab0c8"};
+ const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 9 9");s.setAttribute("class","px");s.setAttribute("aria-label",n);s.setAttribute("shape-rendering","crispEdges");
+ s.innerHTML=PX[n].split("|").map((r,y)=>[...r].map((k,x)=>k==="."?"":`<rect x="${x}" y="${y}" width="1" height="1" fill="${c[k]}"/>`).join("")).join("");return s}
+const EMO=new RegExp("("+Object.keys(WHO).join("|")+")\\uFE0F?","u");
+function pixelate(root){const w=document.createTreeWalker(root,4),list=[];for(let t=root.nodeType===3?root:w.nextNode();t;t=root.nodeType===3?null:w.nextNode())if(EMO.test(t.data)&&t.parentNode&&!/^(SCRIPT|STYLE|OPTION)$/.test(t.parentNode.nodeName))list.push(t);
+ list.forEach(t=>{const f=document.createDocumentFragment();t.data.split(new RegExp(EMO,"gu")).forEach((part,i)=>{if(part)f.append(i%2?icon(WHO[part]):part)});t.replaceWith(f)})}
+new MutationObserver(m=>m.forEach(x=>{if(x.type==="characterData")pixelate(x.target);else x.addedNodes.forEach(pixelate)})).observe(document.body,{childList:true,subtree:true,characterData:true});
+pixelate(document.body);
+function alertNote(t){$("hi").textContent=t}
+$("tasks").addEventListener("change",e=>run(()=>db.doc("tasks/"+e.target.closest("li").dataset.id).update({done:e.target.checked})));
+$("add").addEventListener("submit",e=>{e.preventDefault();const text=$("text").value.trim(),who=$("who").value;if(!text)return;const id=editing;editing=null;$("text").value="";$("save").textContent="Add";
+ run(()=>id?db.doc("tasks/"+id).update({text,who}):db.doc("tasks/t"+Date.now()+me).set({text,who,by:me,done:false,date:view,at:Date.now()}))});
+$("day").addEventListener("change",e=>{view=e.target.value||today;editing=null;$("text").value="";$("save").textContent="Add";watchDay()});
+(async()=>{if(!window.claude){fail({code:"open the published link"});return}
+ db=await claude.use("db");const user=await claude.use("user");uid=user&&await user.id();
+ if(!db||!uid){$("note").textContent="Sign in to Claude to use StudySync. If you were invited, ask for edit access.";return}
+ $("day").value=$("day").max=today;
+ db.collection("people").onSnapshot(q=>{if(!ready&&q.metadata.fromCache&&!q.docs.length)return;ready=true;people={};q.docs.forEach(d=>people[d.id]=d.data());seat();desks();stats()},fail);
+ watchWeek();watchDay();
+ db.collection("challenges").onSnapshot(q=>{chals=q.docs.map(d=>({...d.data(),id:d.id}));games()},fail);
+ setInterval(()=>{const d=key(new Date());if(d!==today){if(view===today)view=d;today=d;$("day").max=d;$("day").value=view;header();watchWeek();watchDay()}if(me){const p=people[me];if(p&&!busy&&!stale(p)&&p.state==="studying"&&p.target&&raw(p)>=p.target)act("auto");else if(p&&!busy&&p.rest&&p.rest<=Date.now())act("rested");desks();stats();games()}},1000);
+ setInterval(()=>{const p=people[me];if(p&&!stale(p)&&!busy)run(()=>setMe({}))},30000);
+})();
+</script></body></html>
