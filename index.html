@@ -252,7 +252,7 @@ document.addEventListener("submit",e=>{if(e.target.id!=="chat")return;e.preventD
  run(async()=>{await db.doc("people/"+me).update({say:t,sayAt:Date.now()});$("say").value=""})});
 const bar=(name,v,max,color)=>`<div class="pbar"><b>${name}</b><div class="track" role="progressbar" aria-label="${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100,v/max*100|0)}"><i style="width:${Math.min(100,v/max*100|0)}%;background:var(${color})"></i></div><em>${max>1000?hm(v):v+" / "+max}</em></div>`;
 // a message stays for SAY, fading over its last FADE
-const SAY=6e4,FADE=15e3,fade=()=>document.querySelectorAll(".bubble").forEach(b=>{const left=SAY-(Date.now()-b.dataset.at);b.style.opacity=Math.max(0,Math.min(1,left/FADE));b.style.visibility=left>0?"":"hidden"});
+const SAY=15e3,FADE=5e3,fade=()=>document.querySelectorAll(".bubble").forEach(b=>{const left=SAY-(Date.now()-b.dataset.at);b.style.opacity=Math.max(0,Math.min(1,left/FADE));b.style.visibility=left>0?"":"hidden"});
 setInterval(fade,500);new MutationObserver(fade).observe(document.getElementById("app"),{childList:true,subtree:true});
 function progress(c){const all=sessions.filter(x=>x.start>=c.start);["m","k"].forEach(w=>{const p=people[w];if(p&&p.state!=="idle"&&p.sessionStart>=c.start&&!saved(w,p))all.push({who:w,date:p.day,ms:elapsed(p,Date.now()-p.seen>9e5?p.seen:Date.now()),end:Date.now()})});
  const goal=c.amt*6e4,sum=l=>l.reduce((a,x)=>a+x.ms,0),of=w=>all.filter(x=>x.who===w),days=[...Array(c.days||1)].map((_,i)=>{const d=new Date(c.start);d.setDate(d.getDate()+i);return key(d)});
