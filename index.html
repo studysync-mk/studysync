@@ -219,7 +219,7 @@ function sprite(w,mood){const k=w==="k";
   else if(mood==="tired"){R(x,10,4,1,"e");R(x+1,11,2,1,"i")}
   else{const y=mood==="study"?10:9,H=12-y;R(x+1,y,2,H,"e");R(x+1,11,2,1,"i");R(x+1,y,1,1,"w")}});
  if(mood==="sleep"||mood==="tired"){R(10,14,4,1,"s");R(11,14,2,2,"m")}
- if(mood==="study"||mood==="tired"){R(6,18,12,5,"o");R(7,19,10,3,"B");R(8,19,3,2,"w");R(13,19,3,2,"w");R(5,20,2,2,"s");R(17,20,2,2,"s");if(!k){R(4,18,2,2,"c");R(18,18,2,2,"c");[3,20].forEach(x=>R(x,18,1,2,"o"));R(5,19,1,1,"q");R(18,19,1,1,"q")}}
+ if(mood==="study"||mood==="tired"){R(7,19,10,4,"B");R(8,20,3,2,"w");R(13,20,3,2,"w");R(5,20,2,2,"s");R(17,20,2,2,"s");if(!k){R(4,18,2,2,"c");R(18,18,2,2,"c");[3,20].forEach(x=>R(x,18,1,2,"o"));R(5,19,1,1,"q");R(18,19,1,1,"q")}}
  const P=(c,q)=>`<g class="${c}">`+q.map(([x,y,W,H,f])=>`<rect x="${x}" y="${y}" width="${W}" height="${H}" fill="${ink[f]}"/>`).join("")+"</g>";
  let fx="";
  if(mood!=="sleep"&&mood!=="tired")fx+=P("lid",[5,15].flatMap(x=>[[x+1,9,2,3,"s"],[x+1,11,2,.6,"e"]]));
