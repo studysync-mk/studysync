@@ -118,6 +118,19 @@ body:not(.mini) .room .mine .row[style]{margin-top:4px!important}
 body.mini .pbar{grid-template-columns:70px 1fr}body.mini .pbar em{display:none}
 body.mini .says:not(:has(.bubble)){display:none}
 body.pip main{padding:6px}body.pip button{min-height:0}body.pip #pipneed{color:var(--k);font-weight:700;text-align:center}
+/* small floating window: tiny characters, both timers side by side */
+@media(max-height:390px){
+body.pip main{padding:3px}body.pip.mini #top .desk{padding:3px 4px;border-width:2px;border-radius:14px;box-shadow:none}
+body.pip .says,body.pip .room svg.table,body.pip .room .love,body.pip .times .time~p,body.pip .times .time~[id^="g-"],body.pip .times .row>.mute,body.pip .times button[data-a="discard"]{display:none}
+body.pip.mini .desk.room .pair .buddy{height:auto}body.pip.mini .desk.room .pair .buddy svg{width:min(64px,28vh);height:min(64px,28vh)}
+body.pip .times{display:grid;grid-template-columns:1fr 1fr;gap:4px;align-items:start}
+body.pip .times .partner{display:block;margin:0;padding:0;border:0}
+body.pip.mini .desk .times h2{font-size:12px}
+body.pip.mini .desk .times .time{font-size:min(30px,10vw);line-height:1.2;margin:0}
+body.pip .times .mine .row[style]{margin-top:0!important;min-height:0!important;gap:4px}
+body.pip .times button{font-size:11px;padding:1px 8px;box-shadow:none}
+}
+@media(max-height:105px){body.pip .room .pair{display:none}}
 </style></head><body><main>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500&family=Handjet:wght@600&display=swap">
 <header><div><div id="logo" aria-hidden="true" style="display:flex;align-items:center;gap:2px;font-size:18px"></div><h1>StudySync</h1><p class="mute" id="date"></p></div><div class="row"><span id="hi"></span><button id="float" hidden>Float</button><button id="mini">Mini view</button><button id="logout">Log out</button><button id="leave" hidden>Switch seat</button></div></header>
