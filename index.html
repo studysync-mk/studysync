@@ -113,9 +113,11 @@ body:not(.mini) .room .mine .row[style]{margin-top:4px!important}
 .confetti{position:fixed;width:7px;height:7px;z-index:15;pointer-events:none;opacity:0;animation:conf 2.4s ease-in forwards}@keyframes conf{10%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(300deg)}}
 @media(max-width:600px){body:not(.mini) .room .pair{gap:36px}body:not(.mini) .room .pair .buddy svg,body:not(.mini) .room .pair .small svg{width:min(200px,35vw);height:min(200px,35vw)}.room .pair .love{width:26px;margin-left:-13px}}
 @media(prefers-reduced-motion:reduce){.lid,.mug,.steam,.zzz,.drop,.love{animation:none!important}}
-.pipbox{padding:8px;text-align:center}.pipbox .two{display:flex;gap:8px}.pipbox .two>div{flex:1;min-width:0}
-.pipbox .fig{height:78px;overflow:hidden}.pipbox .fig .buddy{margin:0;min-height:0;height:78px;align-items:flex-end;display:flex;justify-content:center;width:100%}.pipbox .fig svg{width:72px;height:72px}
-.pipbox .t{font:700 22px "Pixelify Sans",monospace}.pipbox button{margin-top:6px}
+.room .partner>[id^="g-"],.room .partner>p:last-child{flex:1 0 100%;width:100%;margin:0 auto}
+.room .partner.away .time{opacity:.45}
+body.mini .pbar{grid-template-columns:70px 1fr}body.mini .pbar em{display:none}
+body.mini .says:not(:has(.bubble)){display:none}
+body.pip main{padding:6px}body.pip button{min-height:0}body.pip #pipneed{color:var(--k);font-weight:700;text-align:center}
 </style></head><body><main>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500&family=Handjet:wght@600&display=swap">
 <header><div><div id="logo" aria-hidden="true" style="display:flex;align-items:center;gap:2px;font-size:18px"></div><h1>StudySync</h1><p class="mute" id="date"></p></div><div class="row"><span id="hi"></span><button id="float" hidden>Float</button><button id="mini">Mini view</button><button id="logout">Log out</button><button id="leave" hidden>Switch seat</button></div></header>
@@ -257,7 +259,7 @@ function desks(){const times=[];const h=["m","k"].map(w=>{const p=people[w],s=p&
  // latest message of each person, fades out after SAY
  const bubble=x=>`<div>${x.p&&x.p.say&&Date.now()-x.p.sayAt<SAY?`<span class="bubble" data-at="${x.p.sayAt}" dir="auto" title="${N[x.w]}">${esc(x.p.say)}</span>`:""}</div>`;
  const info=x=>`<div class="row"><h2>${N[x.w]} <span id="c-${x.w}"></span></h2><span class="mute">${x.status}</span></div><div class="time" id="t-${x.w}"></div><p class="mute" id="d-${x.w}"></p><div id="g-${x.w}" style="max-width:340px;margin:0 auto 8px;text-align:left"></div><p class="mute">${x.task}</p>`;
- const html=`<section class="desk hero room" style="--c:var(--${f.w})"><div class="says">${bubble(o)}${bubble(f)}</div><div class="pair">${fig(o,"small")}${fig(f,"big")}${h.every(x=>x.m==="study"||x.m==="tired")?HEART:""}</div><svg class="table" viewBox="0 0 64 14" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2b1a2e" d="M0 0h64v5H0zM3 5h6v9H3zM55 5h6v9h-6zM23 5h18v5H23z"/><path fill="#c98a55" d="M1 1h62v2H1z"/><path fill="#94603a" d="M1 3h62v1H1zM4 5h4v8H4zM56 5h4v8h-4zM24 5h16v4H24z"/><path fill="#f4c04e" d="M30 6h4v1h-4z"/>${plant()}</svg><div class="times"><div class="mine">${info(f)}<div class="row" style="margin-top:12px;min-height:38px">${f.b}</div></div><div class="partner" style="--c:var(--${o.w})">${info(o)}</div></div></section>`;
+ const html=`<section class="desk hero room" style="--c:var(--${f.w})"><div class="says">${bubble(o)}${bubble(f)}</div><div class="pair">${fig(o,"small")}${fig(f,"big")}${h.every(x=>x.m==="study"||x.m==="tired")?HEART:""}</div><svg class="table" viewBox="0 0 64 14" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2b1a2e" d="M0 0h64v5H0zM3 5h6v9H3zM55 5h6v9h-6zM23 5h18v5H23z"/><path fill="#c98a55" d="M1 1h62v2H1z"/><path fill="#94603a" d="M1 3h62v1H1zM4 5h4v8H4zM56 5h4v8h-4zM24 5h16v4H24z"/><path fill="#f4c04e" d="M30 6h4v1h-4z"/>${plant()}</svg><div class="times"><div class="mine">${info(f)}<div class="row" style="margin-top:12px;min-height:38px">${f.b}</div></div><div class="partner${/^Offline/.test(o.status)?" away":""}" style="--c:var(--${o.w})">${info(o)}</div></div></section>`;
  if(html!==shell)$("desks").innerHTML=shell=html;
  ["m","k"].forEach(w=>{const goal=((people[w]&&people[w].goal)||0)*6e4,el=$("g-"+w),t=total(w,today),h=goal?bar(t>=goal?"Goal done!":"Goal "+goal/36e5+" h",t,goal,"--"+w):"";if(el&&el.innerHTML!==h)el.innerHTML=h;if(goal&&t>=goal)cheer(w)});
  if(me&&people[me]&&document.activeElement!==$("goal"))$("goal").value=String(people[me].goal||0);
@@ -345,17 +347,20 @@ const cloud=b=>{const W=Math.round(b.offsetWidth/2),H=Math.round(b.offsetHeight/
 const SAY=15e3,FADE=5e3,fade=()=>document.querySelectorAll(".bubble").forEach(b=>{cloud(b);const left=SAY-(Date.now()-b.dataset.at);b.style.opacity=Math.max(0,Math.min(1,left/FADE));b.style.visibility=left>0?"":"hidden"});
 // floating always-on-top window (desktop Chrome/Edge)
 let pip=null;
-function paint(){if(!pip||!me||!people[me])return;desks();const o=me==="m"?"k":"m",figs=document.querySelectorAll("#desks .pair .buddy"),d=pip.document;
- [o,me].forEach((w,i)=>{const set=(c,h)=>{const e=d.getElementById(c+i);if(e._h!==h)e.innerHTML=e._h=h};
-  set("f",figs[i]?figs[i].outerHTML:"");set("n",N[w]);set("t",$("t-"+w).textContent);set("s",status(people[w]))});
- const p=people[me],a=stale(p)?"":p.state==="studying"?"pause":p.state==="break"?"resume":"",b=d.getElementById("go");
- b.hidden=!a;b.dataset.a=a;b.textContent=a==="pause"?"Pause":"Resume"}
+// copies only what changed, so the characters keep animating
+function sync(a,b){if(a.nodeName!==b.nodeName||a.childNodes.length!==b.childNodes.length){a.replaceWith(b.cloneNode(true));return}
+ if(a.nodeType===3){if(a.data!==b.data)a.data=b.data;return}
+ if(a.attributes){[...b.attributes].forEach(x=>{if(a.getAttribute(x.name)!==x.value)a.setAttribute(x.name,x.value)});[...a.attributes].forEach(x=>{if(!b.hasAttribute(x.name))a.removeAttribute(x.name)})}
+ const kids=[...b.childNodes];[...a.childNodes].forEach((n,i)=>sync(n,kids[i]))}
+function paint(){if(!pip||!me||!people[me])return;desks();const card=document.querySelector("#desks .room"),d=pip.document,box=d.getElementById("desks");
+ if(!card||!box)return;box.firstChild?sync(box.firstChild,card):box.append(card.cloneNode(true));
+ const n=d.getElementById("pipneed"),t=$("need").hidden?"":$("need").textContent+" (in the app window)";if(n.textContent!==t)n.textContent=t}
 if("documentPictureInPicture" in window){const f=$("float");f.hidden=false;f.addEventListener("click",async()=>{
  if(pip){pip.close();return}if(!me||!people[me])return;
- try{pip=await documentPictureInPicture.requestWindow({width:300,height:260})}catch(e){return}
+ try{pip=await documentPictureInPicture.requestWindow({width:340,height:460})}catch(e){return}
  const d=pip.document;d.title="StudySync";document.querySelectorAll('style,link[rel="stylesheet"]').forEach(n=>d.head.append(n.cloneNode(true)));
- d.body.innerHTML=`<div class="pipbox"><div class="two">${[0,1].map(i=>`<div><div class="fig" id="f${i}"></div><b id="n${i}"></b><div class="t" id="t${i}"></div><div class="mute" id="s${i}"></div></div>`).join("")}</div><button class="main" id="go" hidden></button></div>`;
- d.getElementById("go").addEventListener("click",async e=>{await act(e.target.dataset.a);paint()});
+ d.body.className="mini pip";d.body.innerHTML='<main><div id="top"><div id="desks"></div></div><p id="pipneed" role="alert"></p></main>';
+ d.addEventListener("click",async e=>{const b=e.target.closest("button[data-a]");if(!b)return;await act(b.dataset.a);paint()});
  pip.addEventListener("pagehide",()=>{pip=null;f.textContent="Float"});
  pip.setInterval(paint,1000);f.textContent="Close float";paint()})}
 setInterval(fade,500);new MutationObserver(fade).observe(document.getElementById("app"),{childList:true,subtree:true});
