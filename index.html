@@ -178,7 +178,7 @@ const signedIn=(async()=>{let user=(await sb.auth.getSession()).data.session?.us
  sb.channel("docs").on("postgres_changes",{event:"*",schema:"public",table:"docs"},p=>reload(p.new?.col||p.old?.col)).subscribe(s=>{if(s==="SUBSCRIBED")reload()});
  setInterval(reload,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)reload()});
  return user})().catch(e=>{$("note").textContent="Couldn’t reach the database. Check that the setup step is done, then reload. ("+(e.message||e)+")";return new Promise(()=>{})});
-document.addEventListener("click",async e=>{if(e.target.closest("#logout")){await sb.auth.signOut();location.reload()}});
+document.addEventListener("click",async e=>{if(e.target.closest("#logout")){await sb.auth.signOut({scope:"local"});location.reload()}});
 window.claude={use:async n=>{const u=await signedIn;return n==="db"?{collection,doc}:{id:async()=>u.id}}};
 })();
 </script>
@@ -196,7 +196,21 @@ const elapsed=(p,end)=>Math.min(raw(p,end),p&&p.target||Infinity);
 let armed=false,shown_=30,audio;
 function beep(){try{const o=audio.createOscillator(),v=audio.createGain();o.connect(v);v.connect(audio.destination);o.frequency.value=880;v.gain.value=.15;o.start();o.stop(audio.currentTime+.6)}catch(e){}}
 const stale=p=>p&&p.state==="studying"&&Date.now()-p.seen>9e5;
-const setMe=data=>db.doc("people/"+me).update({...data,seen:Date.now()});
+const setMe=async data=>{const d={...data,seen:Date.now()};await db.doc("people/"+me).update(d);people[me]={...people[me],...d}};
+// A session that runs past midnight is shared between its two days.
+const midnight=()=>new Date().setHours(0,0,0,0);
+// time already saved under an earlier day, still shown on the running clock
+const carry=p=>p&&p.state!=="idle"&&p.carryAt===p.sessionStart?p.carry||0:0;
+const liveEnd=p=>Date.now()-p.seen>9e5?p.seen:Date.now();
+// running time per day: {day: ms}
+function split(p){const end=liveEnd(p),ms=elapsed(p,end),mid=midnight();if(!(p.day<today)||end<=mid)return{[p.day]:ms};
+ const pre=Math.min(ms,p.state==="studying"&&p.runStart<mid?(p.acc||0)+mid-p.runStart:Math.min(p.acc||0,Math.max(0,mid-p.sessionStart)));
+ return{[p.day]:pre,[today]:ms-pre}}
+// at midnight: save the part before 12 under its own day, keep counting under the new one
+async function roll(){const p=people[me],mid=midnight(),pre=split(p)[p.day],crossed=p.state==="studying"&&p.runStart<mid,keep=pre<60000;
+ if(!keep)await db.doc("sessions/"+me+"_"+p.sessionStart).set({who:me,start:p.sessionStart,end:mid,ms:pre,date:p.day,subject:p.subject||""});
+ await setMe({day:today,sessionStart:mid,carryAt:mid,carry:carry(p)+(keep?0:pre),target:p.target&&!keep?p.target-pre:p.target||0,
+  acc:crossed?(keep?pre:0):(p.acc||0)-(keep?0:pre),runStart:crossed?mid:p.runStart})}
 async function finish(end,extra={}){const p=people[me],ms=elapsed(p,end);
  if(ms>=60000)await db.doc("sessions/"+me+"_"+p.sessionStart).set({who:me,start:p.sessionStart,end,ms,date:p.day,subject:p.subject||""});
  await setMe({state:"idle",acc:0,runStart:0,sessionStart:0,target:0,...extra})}
@@ -221,7 +235,7 @@ function status(p){if(!p)return"Not joined yet";const on=Date.now()-p.seen<18000
  return{studying:"Studying",break:"On break",idle:"Online"}[p.state]}
 // stop writes the session before the timer is reset, so never count it twice
 const saved=(w,p)=>sessions.some(s=>s.who===w&&s.start===p.sessionStart);
-const total=(w,d)=>sessions.filter(s=>s.who===w&&s.date===d).reduce((a,s)=>a+s.ms,0)+(people[w]&&people[w].state!=="idle"&&people[w].day===d&&!saved(w,people[w])?elapsed(people[w],Date.now()-people[w].seen>9e5?people[w].seen:Date.now()):0);
+const total=(w,d)=>sessions.filter(s=>s.who===w&&s.date===d).reduce((a,s)=>a+s.ms,0)+(people[w]&&people[w].state!=="idle"&&!saved(w,people[w])?split(people[w])[d]||0:0);
 // Hand-placed chibi: each row is the left half (12px), mirrored.
 const ART={m:"......oo.oo. .....ohhohhh ...oohhlhhhh ..ohhhhhhlhh ..ohlhhhhhhh .ohhhhhhhhhh .ohhhshhsshh .ohhssssssss .ohssggggsss osdsgsssssgg osdsgsssssgs .ohsgsssssgs .osssggggsss ..osppssssss ..osssssssms ...osssssssm ....oossssss ......oooood .....occcccz ....occccccz ...osocccccz ....oocccccz ......ojjjoo ......ooooo.",
 k:"........oooo ......oohhhh ....oohhllhh ...ohhllhhhh ..ohhlhhhhhh ..ohhhhhhhhs .ohhhhhhhsss .ohhhhssssss .ohhsggggsss .ohhgsssssgg .ohhgsssssgs .ohhgsssssgs .ohhsggggsss .ohhsppsssss .ohhhsssssms .ohhhosssssm .ohhhhoossss .ohhhhhooood .ohhhocccwww ..ohhocccwwy ...oosoccccc .....ooccccc ......ojjjoo ......ooooo."};
@@ -245,7 +259,7 @@ function sprite(w,mood){const k=w==="k";
  if(mood==="tired")fx+=P("drop",[[21,6,1,1,"D"],[20,7,3,2,"D"]]);
  if(mood==="sleep")fx+=P("zzz",[[20,0,4,1,"Z"],[22,1,1,1,"Z"],[21,2,1,1,"Z"],[20,3,4,1,"Z"]]);
  return'<svg viewBox="0 0 24 24" shape-rendering="crispEdges">'+g.map((r,y)=>r.map((c,x)=>c==="."?"":`<rect x="${x}" y="${y}" width="1" height="1" fill="${ink[c]}"/>`).join("")).join("")+`<path fill="none" stroke="${frame}" stroke-width="${k?.45:.3}" d="M4.5 8.6h5v4h-5zM14.5 8.6h5v4h-5zM9.5 10h5"/>${fx}</svg>`}
-const mood=(w,p)=>/^(Offline|Not)/.test(status(p))?"sleep":p.state==="studying"?(elapsed(p)>=36e5?"tired":"study"):p.state==="break"||p.rest>Date.now()?"break":"idle";
+const mood=(w,p)=>/^(Offline|Not)/.test(status(p))?"sleep":p.state==="studying"?(elapsed(p)+carry(p)>=36e5?"tired":"study"):p.state==="break"||p.rest>Date.now()?"break":"idle";
 let shell="";
 let runs={};
 function plant(){const n=Math.min(runs.m||0,runs.k||0),lv=n>=14?4:n>=7?3:n>=3?2:n>=1?1:0,r=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`,G="#45b095",L="#6fd0a8";
@@ -265,8 +279,8 @@ function desks(){const times=[];const h=["m","k"].map(w=>{const p=people[w],s=p&
  const btn=(a,t,c)=>`<button data-a="${a}" class="${c||""}">${t}</button>`;
  let b="";if(w===me&&p)b=stale(p)?"<p>This timer ran while the app was closed or asleep. Were you studying?</p>"+btn("keep","Yes, keep counting","main")+btn("cut","No, end it when I left"):s==="idle"?btn("start","Start","main")+(p.offer?btn("rest"+Number(p.offer),"Start "+Number(p.offer)+" min break"):""):(s==="studying"?btn("pause","Pause"):btn("resume","Resume","main"))+btn("stop","Stop")+btn("discard",armed?"Click again to discard":"Discard");
  const shown=p&&s!=="idle"?elapsed(p,Date.now()-p.seen>9e5?p.seen:Date.now()):0;
- times.push([w,clock(p&&s!=="idle"&&p.target?p.target-shown+999:shown),"Today: "+hm(total(w,today))+(p&&p.rest>Date.now()?", break ends in "+clock(p.rest-Date.now()):"")]);
- return{w,p,b,status:status(p),m:mood(w,p),task:p&&s!=="idle"?esc(p.subject||"No subject")+(p.target?(p.kind==="timer"?", Timer ":", Pomodoro ")+Number(p.target)/60000+" min":""):""}});
+ times.push([w,clock(p&&s!=="idle"&&p.target?p.target-shown+999:shown+carry(p)),"Today: "+hm(total(w,today))+(p&&p.rest>Date.now()?", break ends in "+clock(p.rest-Date.now()):"")]);
+ return{w,p,b,status:status(p),m:mood(w,p),task:p&&s!=="idle"?esc(p.subject||"No subject")+(p.target?(p.kind==="timer"?", Timer ":", Pomodoro ")+Math.round((Number(p.target)+carry(p))/60000)+" min":""):""}});
  const [f,o]=me==="k"?[h[1],h[0]]:[h[0],h[1]];
  const fig=(x,c)=>`<div class="buddy ${x.m} ${c}" title="${N[x.w]}">${sprite(x.w,x.m)}</div>`;
  // latest message of each person, fades out after SAY
@@ -378,7 +392,7 @@ if("documentPictureInPicture" in window){const f=$("float");f.hidden=false;f.add
  pip.setInterval(paint,1000);f.textContent="Close float";paint()})}
 setInterval(fade,500);new MutationObserver(fade).observe(document.getElementById("app"),{childList:true,subtree:true});
 $("goal").addEventListener("change",e=>{const v=+e.target.value;e.target.blur();if(me)run(async()=>{await db.doc("people/"+me).update({goal:v})})});
-function progress(c){const all=sessions.filter(x=>x.start>=c.start);["m","k"].forEach(w=>{const p=people[w];if(p&&p.state!=="idle"&&p.sessionStart>=c.start&&!saved(w,p))all.push({who:w,date:p.day,ms:elapsed(p,Date.now()-p.seen>9e5?p.seen:Date.now()),end:Date.now()})});
+function progress(c){const all=sessions.filter(x=>x.start>=c.start);["m","k"].forEach(w=>{const p=people[w];if(p&&p.state!=="idle"&&p.sessionStart>=c.start&&!saved(w,p))Object.entries(split(p)).forEach(([date,ms])=>all.push({who:w,date,ms,end:date<today?midnight():Date.now()}))});
  const goal=c.amt*6e4,sum=l=>l.reduce((a,x)=>a+x.ms,0),of=w=>all.filter(x=>x.who===w),days=[...Array(c.days||1)].map((_,i)=>{const d=new Date(c.start);d.setDate(d.getDate()+i);return key(d)});
  if(c.type==="race"){const when=w=>{let t=0;for(const x of of(w).filter(x=>days.includes(x.date)).sort((a,b)=>a.end-b.end)){t+=x.ms;if(t>=goal)return x.end}return Infinity},a=when("m"),b=when("k"),got=w=>sum(of(w).filter(x=>days.includes(x.date)));
   return["Mahmoud "+hm(got("m"))+", Khadiga "+hm(got("k")),a!==b?"🏆 "+N[a<b?"m":"k"]+" wins!":key(new Date())>days[days.length-1]?"Time’s up, no one reached it.":"",bar(N.m,got("m"),goal,"--m")+bar(N.k,got("k"),goal,"--k")]}
@@ -439,7 +453,7 @@ $("day").addEventListener("change",e=>{view=e.target.value||today;editing=null;$
  db.collection("people").onSnapshot(q=>{if(!ready&&q.metadata.fromCache&&!q.docs.length)return;ready=true;people={};q.docs.forEach(d=>people[d.id]=d.data());seat();desks();stats()},fail);
  watchWeek();watchDay();
  db.collection("challenges").onSnapshot(q=>{chals=q.docs.map(d=>({...d.data(),id:d.id}));games()},fail);
- setInterval(()=>{const d=key(new Date());if(d!==today){if(view===today)view=d;today=d;$("day").max=d;$("day").value=view;header();watchWeek();watchDay()}if(me){const p=people[me];if(p&&!busy&&!stale(p)&&p.state==="studying"&&p.target&&raw(p)>=p.target)act("auto");else if(p&&!busy&&p.rest&&p.rest<=Date.now())act("rested");desks();stats();games()}},1000);
+ setInterval(()=>{const d=key(new Date());if(d!==today){if(view===today)view=d;today=d;$("day").max=d;$("day").value=view;header();watchWeek();watchDay()}if(me){const p=people[me];const due=p&&p.state==="studying"&&p.target&&raw(p)>=p.target;if(p&&!busy&&!stale(p)&&p.state!=="idle"&&p.day<today&&!(due&&Date.now()-(raw(p)-p.target)<=midnight())){busy=true;run(roll).then(()=>{busy=false})}else if(p&&!busy&&!stale(p)&&due)act("auto");else if(p&&!busy&&p.rest&&p.rest<=Date.now())act("rested");desks();stats();games()}},1000);
  setInterval(()=>{const p=people[me];if(p&&!stale(p)&&!busy)run(()=>setMe({}))},30000);
 })();
 </script></body></html>
