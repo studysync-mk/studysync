@@ -202,26 +202,36 @@ const midnight=()=>new Date().setHours(0,0,0,0);
 // time already saved under an earlier day, still shown on the running clock
 const carry=p=>p&&p.state!=="idle"&&p.carryAt===p.sessionStart?p.carry||0:0;
 const liveEnd=p=>Date.now()-p.seen>9e5?p.seen:Date.now();
+// finished pauses of this session as [from,to], and the start of the one going on now
+const pz=p=>(p&&p.pauses||[]).filter(x=>x[0]>=p.sessionStart),onPause=p=>p&&p.state==="break"&&p.pausedAt>=p.sessionStart?p.pausedAt:0;
+const sumP=l=>(l||[]).reduce((a,x)=>a+x[1]-x[0],0);
+// study time before "mid", exact when every pause of the session is known
+function before(p,end,ms,mid){if(p.state==="studying"&&p.runStart<mid)return(p.acc||0)+mid-p.runStart;
+ const l=pz(p),open=onPause(p),stop=open||end,known=(p.state==="studying"||open)&&Math.abs(stop-p.sessionStart-sumP(l)-ms)<5000;
+ if(!known)return Math.min(p.acc||0,Math.max(0,mid-p.sessionStart));
+ return Math.max(0,Math.min(mid,stop)-p.sessionStart-l.reduce((a,x)=>a+Math.max(0,Math.min(mid,x[1])-Math.min(mid,x[0])),0))}
 // running time per day: {day: ms}
 function split(p){const end=liveEnd(p),ms=elapsed(p,end),mid=midnight();if(!(p.day<today)||end<=mid)return{[p.day]:ms};
- const pre=Math.min(ms,p.state==="studying"&&p.runStart<mid?(p.acc||0)+mid-p.runStart:Math.min(p.acc||0,Math.max(0,mid-p.sessionStart)));
+ const pre=Math.min(ms,before(p,end,ms,mid));
  return{[p.day]:pre,[today]:ms-pre}}
 // at midnight: save the part before 12 under its own day, keep counting under the new one
-async function roll(){const p=people[me],mid=midnight(),pre=split(p)[p.day],crossed=p.state==="studying"&&p.runStart<mid,keep=pre<60000;
- if(!keep)await db.doc("sessions/"+me+"_"+p.sessionStart).set({who:me,start:p.sessionStart,end:mid,ms:pre,date:p.day,subject:p.subject||""});
- await setMe({day:today,sessionStart:mid,carryAt:mid,carry:carry(p)+(keep?0:pre),target:p.target&&!keep?p.target-pre:p.target||0,
+async function roll(){const p=people[me],mid=midnight(),pre=split(p)[p.day],crossed=p.state==="studying"&&p.runStart<mid,keep=pre<60000,l=pz(p),over=l.find(x=>x[0]<mid&&x[1]>mid),open=onPause(p),from=over?over[1]:mid,till=over?over[0]:open&&open<mid?open:mid;
+ if(!keep)await db.doc("sessions/"+me+"_"+p.sessionStart).set({who:me,start:p.sessionStart,end:till,ms:pre,date:p.day,subject:p.subject||"",pauses:l.filter(x=>x[1]<=mid)});
+ await setMe({day:today,sessionStart:from,carryAt:from,pauses:l.filter(x=>x[0]>=from),pausedAt:open?Math.max(open,from):0,carry:carry(p)+(keep?0:pre),target:p.target&&!keep?p.target-pre:p.target||0,
   acc:crossed?(keep?pre:0):(p.acc||0)-(keep?0:pre),runStart:crossed?mid:p.runStart})}
 async function finish(end,extra={}){const p=people[me],ms=elapsed(p,end);
- if(ms>=60000)await db.doc("sessions/"+me+"_"+p.sessionStart).set({who:me,start:p.sessionStart,end,ms,date:p.day,subject:p.subject||""});
- await setMe({state:"idle",acc:0,runStart:0,sessionStart:0,target:0,...extra})}
+ if(ms>=60000)await db.doc("sessions/"+me+"_"+p.sessionStart).set({who:me,start:p.sessionStart,end,ms,date:p.day,subject:p.subject||"",pauses:pz(p)});
+ await setMe({state:"idle",pauses:[],pausedAt:0,acc:0,runStart:0,sessionStart:0,target:0,...extra})}
 async function act(a){if(busy)return;
  if(a==="start"){const miss=[$("subject").value.trim()?"":"a subject",$("mode").value?"":"a session type"].filter(Boolean);$("need").hidden=!miss.length;
   if(miss.length){$("need").textContent="Choose "+miss.join(" and ")+" first.";document.body.classList.remove("mini");$("mini").textContent="Mini view";$(miss[0]==="a subject"?"subject":"mode").focus();return}}
 busy=true;await run(async()=>{const p=people[me],now=Date.now();
- if(a==="start")await setMe({state:"studying",acc:0,runStart:now,sessionStart:now,day:key(new Date()),subject:$("subject").value.trim(),target:$("mode").value==="stop"?0:num("mins")*60000,kind:$("mode").value,brk:num("brk"),long:num("long"),every:num("every"),auto:$("auto").checked,rest:0,offer:0});
- if(a==="pause")await setMe({state:"break",acc:elapsed(p),runStart:0});
- if(a==="resume")await setMe({state:"studying",runStart:now});
- if(a==="stop")await finish(p.state==="studying"?now-(raw(p,now)-elapsed(p,now)):now);
+ if(a==="start")await setMe({state:"studying",acc:0,runStart:now,sessionStart:now,day:key(new Date()),subject:$("subject").value.trim(),target:$("mode").value==="stop"?0:num("mins")*60000,kind:$("mode").value,brk:num("brk"),long:num("long"),every:num("every"),auto:$("auto").checked,rest:0,offer:0,pauses:[],pausedAt:0});
+ if(a==="pause")await setMe({state:"break",acc:elapsed(p,now),runStart:0,pausedAt:now});
+ if(a==="resume"){const o=onPause(p);
+  // nothing studied yet in this part (paused over midnight): it simply starts now
+  await setMe({state:"studying",runStart:now,pausedAt:0,...(!p.acc&&o?{sessionStart:now,pauses:[],carry:carry(p),carryAt:now}:{pauses:o?[...pz(p),[o,now]]:pz(p)})})}
+ if(a==="stop")await finish(p.state==="studying"?now-(raw(p,now)-elapsed(p,now)):onPause(p)||now);
  if(a==="auto"){const end=now-(raw(p,now)-p.target);
   if(p.kind==="timer")await finish(end);else{const round=(p.roundDay===p.day?p.round||0:0)+1,m=round%(p.every||4)?p.brk||5:p.long||15;await finish(end,{round,roundDay:p.day,offer:p.auto?0:m,rest:p.auto?now+m*60000:0})}beep()}
  if(a.startsWith("rest")&&a!=="rested")await setMe({rest:now+a.slice(4)*60000,offer:false});
@@ -275,11 +285,13 @@ function cheer(w){const el=document.querySelector(`.room .pair [title="${N[w]}"]
  const b=el.getBoundingClientRect();for(let i=0;i<28;i++){const c=document.createElement("i");c.className="confetti";
   c.style.cssText=`left:${b.left+Math.random()*b.width}px;top:${b.top}px;background:${["#ff91bd","#7fadff","#ffd45c","#6fd0a8"][i%4]};--x:${Math.random()*60-30}px;--y:${b.height}px;animation-delay:${Math.random()*1.2}s`;
   document.body.appendChild(c);setTimeout(()=>c.remove(),4000)}}
+const pauseText=l=>l.length+" pause"+(l.length===1?"":"s")+" ("+hm(sumP(l))+")";
+const tm=t=>new Date(t).toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"});
 function desks(){const times=[];const h=["m","k"].map(w=>{const p=people[w],s=p&&p.state;
  const btn=(a,t,c)=>`<button data-a="${a}" class="${c||""}">${t}</button>`;
  let b="";if(w===me&&p)b=stale(p)?"<p>This timer ran while the app was closed or asleep. Were you studying?</p>"+btn("keep","Yes, keep counting","main")+btn("cut","No, end it when I left"):s==="idle"?btn("start","Start","main")+(p.offer?btn("rest"+Number(p.offer),"Start "+Number(p.offer)+" min break"):""):(s==="studying"?btn("pause","Pause"):btn("resume","Resume","main"))+btn("stop","Stop")+btn("discard",armed?"Click again to discard":"Discard");
  const shown=p&&s!=="idle"?elapsed(p,Date.now()-p.seen>9e5?p.seen:Date.now()):0;
- times.push([w,clock(p&&s!=="idle"&&p.target?p.target-shown+999:shown+carry(p)),"Today: "+hm(total(w,today))+(p&&p.rest>Date.now()?", break ends in "+clock(p.rest-Date.now()):"")]);
+ times.push([w,clock(p&&s!=="idle"&&p.target?p.target-shown+999:shown+carry(p)),"Today: "+hm(total(w,today))+(p&&p.rest>Date.now()?", break ends in "+clock(p.rest-Date.now()):"")+(onPause(p)?", paused for "+clock(Date.now()-onPause(p)):"")+(s!=="idle"&&pz(p).length?", "+pauseText(pz(p)):"")]);
  return{w,p,b,status:status(p),m:mood(w,p),task:p&&s!=="idle"?esc(p.subject||"No subject")+(p.target?(p.kind==="timer"?", Timer ":", Pomodoro ")+Math.round((Number(p.target)+carry(p))/60000)+" min":""):""}});
  const [f,o]=me==="k"?[h[1],h[0]]:[h[0],h[1]];
  const fig=(x,c)=>`<div class="buddy ${x.m} ${c}" title="${N[x.w]}">${sprite(x.w,x.m)}</div>`;
@@ -302,7 +314,7 @@ function stats(){const days=[...Array(7)].map((_,i)=>{const d=new Date(weekStart
  return`<div style="margin-bottom:10px"><b>${N[w]}</b> <span class="mute">${hm(t)} this week, ${hm(t/days.length)} a day, ${n} finished session${n===1?"":"s"}</span><br><span class="mute">All time: ${hm(all)}.</span>`+"</div>"}).join("");
  $("streaks").textContent="Day streaks: "+streaks.join("   ");
  $("stats").innerHTML=days.map(d=>`<div style="flex:1;text-align:center"><div style="display:flex;gap:3px;align-items:flex-end;justify-content:center;height:80px">${["m","k"].map(w=>`<div title="${N[w]}: ${hm(total(w,d))}" style="width:14px;height:${total(w,d)/max*100}%;background:var(--${w});border-radius:4px"></div>`).join("")}</div><small class="mute">${new Date(d+"T12:00").toLocaleDateString("en",{weekday:"short"})}</small></div>`).join("");
- $("hist").innerHTML=sessions.slice(0,shown_).map(s=>`<li><span><b style="color:var(--${s.who==="m"?"m":"k"})">${N[s.who]||"?"}</b> ${esc(s.subject||"No subject")}</span><span class="mute" style="flex:0 0 auto">${new Date(s.start).toLocaleString("en",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}, ${hm(s.ms)}</span></li>`).join("")||"<li>No finished sessions yet.</li>";
+ $("hist").innerHTML=sessions.slice(0,shown_).map(s=>`<li><span><b style="color:var(--${s.who==="m"?"m":"k"})">${N[s.who]||"?"}</b> ${esc(s.subject||"No subject")}${s.pauses&&s.pauses.length?`<br><small class="mute">${pauseText(s.pauses)}: ${s.pauses.slice(0,6).map(x=>tm(x[0])+" to "+tm(x[1])).join(", ")}${s.pauses.length>6?", and "+(s.pauses.length-6)+" more":""}</small>`:""}</span><span class="mute" style="flex:0 0 auto">${new Date(s.start).toLocaleString("en",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}, ${hm(s.ms)}</span></li>`).join("")||"<li>No finished sessions yet.</li>";
  donut();
  $("more").hidden=sessions.length<=shown_;
  const opts=[...new Set(sessions.map(s=>s.subject).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join("");if($("subs").innerHTML!==opts)$("subs").innerHTML=opts}
